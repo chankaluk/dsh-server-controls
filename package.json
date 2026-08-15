@@ -1,0 +1,27 @@
+{
+  "name": "dsh-server-controls",
+  "version": "1.0.0",
+  "description": "DeepSeek Harness 通用设置增强:在「通用」页新增两个操作项——刷新前端(重新加载界面)与关闭后台服务(退出 dsh web 进程)。Adds two actions to the General settings page: refresh the frontend and shut down the background dsh web service.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./client/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src/index.js",
+    "client/client.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "license": "MIT"
+}
