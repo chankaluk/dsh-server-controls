@@ -26,6 +26,8 @@ window.__ModuleLoader__.load({
       '.scctrl-btn:disabled{opacity:.55;cursor:default;}',
       '.scctrl-btn-danger{color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,transparent);}',
       '.scctrl-btn-danger:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);border-color:var(--dsw-alias-state-error-primary);}',
+      '.scctrl-btn-armed{background:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-inverted);font-weight:500;}',
+      '.scctrl-btn-armed:hover:not(:disabled){background:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-inverted);}',
     ].join('\n')
     if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(TAG_ID) + ']') === null) {
       const tag = document.createElement('style')
@@ -41,20 +43,22 @@ window.__ModuleLoader__.load({
         refresh: '刷新前端',
         refreshDesc: '重新加载当前页面界面',
         refreshBtn: '刷新',
+        refreshing: '刷新中…',
         shutdown: '关闭后台服务',
         shutdownDesc: '退出 dsh web 后台进程（页面将断开，需重新启动）',
         shutdownBtn: '关闭',
-        confirm: '确定要关闭 dsh 后台服务吗？关闭后需重新启动才能访问。',
+        confirmShort: '再次点击确认关闭',
         shutting: '正在关闭…',
       },
       en: {
         refresh: 'Refresh frontend',
         refreshDesc: 'Reload the current page UI',
         refreshBtn: 'Refresh',
+        refreshing: 'Refreshing…',
         shutdown: 'Shut down service',
         shutdownDesc: 'Exit the dsh web background process (page will disconnect)',
         shutdownBtn: 'Shut down',
-        confirm: 'Shut down the dsh background service? You will need to restart it to reconnect.',
+        confirmShort: 'Click again to confirm',
         shutting: 'Shutting down…',
       },
     }
@@ -72,22 +76,47 @@ window.__ModuleLoader__.load({
         }
       }
       const [zh, setZh] = React.useState(isZh)
+      const [refreshing, setRefreshing] = React.useState(false)
+      const [armed, setArmed] = React.useState(false)
       const [busy, setBusy] = React.useState(false)
+      const armTimer = React.useRef(null)
 
       React.useEffect(() => {
         if (locale === undefined) return undefined
         return locale.subscribe(() => { setZh(isZh()) })
       }, [locale])
 
+      const clearArmTimer = () => {
+        if (armTimer.current !== null) {
+          clearTimeout(armTimer.current)
+          armTimer.current = null
+        }
+      }
+
+      React.useEffect(() => () => { clearArmTimer() }, [])
+
       const t = zh ? TEXTS.zh : TEXTS.en
 
       const doRefresh = () => {
+        if (refreshing) return
+        setRefreshing(true)
         if (typeof window !== 'undefined') window.location.reload()
       }
 
       const doShutdown = () => {
         if (busy) return
-        if (typeof window !== 'undefined' && !window.confirm(t.confirm)) return
+        if (!armed) {
+          // 第一次点击进入待确认态,3 秒后自动复位,避免误点。
+          setArmed(true)
+          clearArmTimer()
+          armTimer.current = setTimeout(() => {
+            armTimer.current = null
+            setArmed(false)
+          }, 3000)
+          return
+        }
+        setArmed(false)
+        clearArmTimer()
         setBusy(true)
         fetch('/dsh-server-controls/shutdown', { method: 'POST' })
           .catch(() => {})
@@ -99,17 +128,22 @@ window.__ModuleLoader__.load({
           e('div', { className: 'scctrl-text' },
             e('div', { className: 'scctrl-title' }, t.refresh),
             e('div', { className: 'scctrl-desc' }, t.refreshDesc)),
-          e('button', { type: 'button', className: 'scctrl-btn', onClick: doRefresh }, t.refreshBtn)),
+          e('button', {
+            type: 'button',
+            className: 'scctrl-btn',
+            disabled: refreshing,
+            onClick: doRefresh,
+          }, refreshing ? t.refreshing : t.refreshBtn)),
         e('div', { className: 'scctrl-row' },
           e('div', { className: 'scctrl-text' },
             e('div', { className: 'scctrl-title' }, t.shutdown),
             e('div', { className: 'scctrl-desc' }, t.shutdownDesc)),
           e('button', {
             type: 'button',
-            className: busy ? 'scctrl-btn scctrl-btn-danger' : 'scctrl-btn scctrl-btn-danger',
+            className: armed ? 'scctrl-btn scctrl-btn-danger scctrl-btn-armed' : 'scctrl-btn scctrl-btn-danger',
             disabled: busy,
             onClick: doShutdown,
-          }, busy ? t.shutting : t.shutdownBtn))
+          }, busy ? t.shutting : (armed ? t.confirmShort : t.shutdownBtn)))
       )
     }
 
